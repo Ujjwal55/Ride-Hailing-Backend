@@ -14,6 +14,9 @@ import { canTransition } from '../../lib/state-machine';
 import { haversineKm } from '../../lib/geo';
 import { computeFare } from '../../lib/surge';
 import { emit } from '../notifications/emit';
+import redis from '../../config/redis';
+
+const GEOFENCE_RADIUS_M = 300; // driver must be within 300m of pickup to start
 
 const router = Router();
 
@@ -26,6 +29,17 @@ router.post('/:rideId/start', requireAuth(['driver']), tenantScope, async (req: 
     const ride = await Ride.findOne({ where: { id: rideId, driverId, state: 'assigned', tenantId: req.tenantId } });
     if (!ride) throw new AppError(404, 'Assigned ride not found for this driver');
     if (!canTransition(ride.state, 'started')) throw new AppError(409, 'Invalid state transition');
+
+    // Geofence check — driver must be within 300m of pickup before starting the trip
+    const locationHash = await redis.hmget(`driver:${driverId}`, 'last_lat', 'last_lng');
+    if (locationHash[0] && locationHash[1]) {
+      const driverLat = parseFloat(locationHash[0]);
+      const driverLng = parseFloat(locationHash[1]);
+      const distanceM = haversineKm(driverLat, driverLng, ride.pickupLat, ride.pickupLng) * 1000;
+      if (distanceM > GEOFENCE_RADIUS_M) {
+        throw new AppError(400, `You are ${Math.round(distanceM)}m from the pickup. Get within ${GEOFENCE_RADIUS_M}m to start the trip.`);
+      }
+    }
 
     const trip = await sequelize.transaction(async (t) => {
       const [updated] = await Ride.update(
@@ -75,7 +89,8 @@ router.post('/:id/end', requireAuth(['driver']), tenantScope, idempotency, async
         { where: { id }, transaction: t }
       );
 
-      await Driver.update({ status: 'offline' }, { where: { id: driverId }, transaction: t });
+      // Driver stays available after trip — they go offline only when they manually toggle
+      await Driver.update({ status: 'available' }, { where: { id: driverId }, transaction: t });
 
       // Insert outbox row for payment
       await Outbox.create(
@@ -93,6 +108,10 @@ router.post('/:id/end', requireAuth(['driver']), tenantScope, idempotency, async
         { transaction: t }
       );
     });
+
+    // Immediately restore driver to available in Redis so they appear for new ride requests
+    // without waiting for the next location ping to update the hash
+    redis.hset(`driver:${driverId}`, { status: 'available', last_seen: Date.now() }).catch(() => {});
 
     emit(`ride:${ride.id}`, 'ride.ended', { rideId: ride.id, tripId: id, fare, distanceKm, durationMin });
     res.json({ tripId: id, fare, distanceKm, durationMin, state: 'ended' });

@@ -6,11 +6,14 @@ import { tenantScope } from '../../middleware/tenant';
 import { idempotency } from '../../middleware/idempotency';
 import { AppError } from '../../middleware/error';
 import { Ride } from '../../models/Ride';
+import { Offer } from '../../models/Offer';
+import { Driver } from '../../models/Driver';
+import { sequelize } from '../../config/db';
+import redis from '../../config/redis';
 import { haversineKm } from '../../lib/geo';
 import { getSurgeMultiplier, estimateFare, trackDemand } from '../../lib/surge';
 import { canTransition } from '../../lib/state-machine';
-import { findAndOffer } from '../matching/match';
-import { acceptOffer, declineOffer } from '../matching/match';
+import { findAndOffer, acceptOffer, declineOffer, clearPendingOffer } from '../matching/match';
 import { emit } from '../notifications/emit';
 import { createRideSchema, estimateSchema } from './schemas';
 
@@ -79,26 +82,59 @@ router.post('/:id/cancel', requireAuth(), tenantScope, async (req: Request, res:
     if (!ride) throw new AppError(404, 'Ride not found');
     if (!canTransition(ride.state, 'cancelled')) throw new AppError(409, `Cannot cancel ride in state: ${ride.state}`);
 
-    const [updated] = await Ride.update(
-        {
-          state: 'cancelled',
-          version: ride.version + 1,
-        },
-        {
-          where: {
-            id: ride.id,
-            version: ride.version,
-          },
-        }
-      );
+    // Once a trip is started, only the driver can end it — riders cannot cancel mid-trip
+    if (ride.state === 'started' && req.user!.role === 'rider') {
+      throw new AppError(409, 'Cannot cancel a trip that has already started. Contact your driver.');
+    }
 
-      // Another process already modified the ride
-      if (updated === 0) {
-        throw new AppError(
-          409,
-          'Ride state changed concurrently. Please retry.'
+    // Collect pending offers before we modify anything
+    const pendingOffers = await Offer.findAll({
+      where: { rideId: ride.id, status: 'pending' },
+    });
+
+    // Single transaction: cancel ride + expire offers + free assigned driver
+    await sequelize.transaction(async (t) => {
+      const [updated] = await Ride.update(
+        { state: 'cancelled', version: ride.version + 1 },
+        { where: { id: ride.id, version: ride.version }, transaction: t }
+      );
+      if (updated === 0) throw new AppError(409, 'Ride state changed concurrently. Please retry.');
+
+      // Expire any in-flight offers so they can't be accepted after cancel
+      if (pendingOffers.length > 0) {
+        await Offer.update(
+          { status: 'expired' },
+          { where: { id: pendingOffers.map((o) => o.id) }, transaction: t }
         );
       }
+
+      // If a driver was already assigned, free them back to available
+      if (ride.driverId && ['assigned', 'started'].includes(ride.state)) {
+        await Driver.update(
+          { status: 'available' },
+          { where: { id: ride.driverId }, transaction: t }
+        );
+      }
+    });
+
+    // Redis + socket cleanup OUTSIDE the transaction intentionally:
+    // If Redis cleanup fails, the DB is already correct and TTLs will clean up within seconds.
+    // Mixing Redis ops inside a Postgres transaction is dangerous — they don't share a commit protocol.
+    for (const offer of pendingOffers) {
+      await clearPendingOffer(offer.driverId).catch(() => {});
+      await redis.hset(`driver:${offer.driverId}`, { status: 'available' }).catch(() => {});
+      emit(`driver:${offer.driverId}`, 'offer.expired', {
+        offerId: offer.id,
+        rideId: ride.id,
+        reason: 'ride_cancelled',
+      });
+    }
+
+    // Also reset Redis status for the assigned driver if there was one
+    if (ride.driverId && ['assigned', 'started'].includes(ride.state)) {
+      await redis.hset(`driver:${ride.driverId}`, { status: 'available' }).catch(() => {});
+    }
+
     emit(`ride:${ride.id}`, 'ride.cancelled', { rideId: ride.id });
     res.json({ state: 'cancelled' });
   } catch (err) { next(err); }

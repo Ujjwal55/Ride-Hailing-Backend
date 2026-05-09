@@ -9,6 +9,8 @@ import { logger } from './config/logger';
 import { initSocketIO } from './modules/notifications/socket';
 import { startOfferTimeoutWorker, stopOfferTimeoutWorker } from './workers/offer-timeout';
 import { startOutboxDispatcher, stopOutboxDispatcher } from './workers/outbox-dispatcher';
+import { Driver } from './models/Driver';
+import { Ride } from './models/Ride';
 
 async function main() {
   // Wait for DB and Redis
@@ -17,6 +19,24 @@ async function main() {
 
   await redis.ping();
   logger.info('Redis connected');
+
+  // Reset all drivers to offline on startup.
+  // When the server restarts, all socket connections drop and Redis keys expire,
+  // but Postgres retains whatever status was set in the previous session.
+  // This prevents stale 'available' states from showing in the admin dashboard.
+  const resetCount = await Driver.update(
+    { status: 'offline' },
+    { where: { status: ['available', 'on_trip'] } }
+  );
+  logger.info({ driversReset: resetCount[0] }, 'Reset stale driver statuses to offline');
+
+  // Fail all rides stuck in 'requested' or 'assigning' from previous sessions.
+  // These will never be matched since their matching flow died with the process.
+  const staleRides = await Ride.update(
+    { state: 'failed' },
+    { where: { state: ['requested', 'assigning'] } }
+  );
+  logger.info({ ridesCleanedUp: staleRides[0] }, 'Cleaned up stale rides from previous session');
 
   const app = createApp();
   const httpServer = http.createServer(app);

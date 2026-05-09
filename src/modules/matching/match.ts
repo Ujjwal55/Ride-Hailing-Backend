@@ -11,9 +11,9 @@ import { logger } from '../../config/logger';
 
 const claimScript = fs.readFileSync(path.join(__dirname, 'claim.lua'), 'utf8');
 
-const OFFER_TTL_SECONDS = 10;
+const OFFER_TTL_SECONDS = 30;  // 30s — enough time for driver to see and decide
 const SEARCH_RADIUS_KM = 5;
-const MAX_RETRY = 3;
+const MAX_RETRY = 10;  // try up to 10 drivers before failing the ride
 
 // Stores the pending offer payload in Redis so it can be re-delivered on socket reconnect
 async function bufferOffer(driverId: string, payload: object): Promise<void> {
