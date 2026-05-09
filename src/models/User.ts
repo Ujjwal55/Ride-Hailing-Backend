@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type UserRole = 'rider' | 'driver' | 'admin';
 
@@ -33,7 +34,7 @@ export class User extends Model<UserAttributes, UserCreationAttributes> implemen
 
 User.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     tenantId: { type: DataTypes.UUID, allowNull: false, field: 'tenant_id' },
     email: { type: DataTypes.TEXT, allowNull: false },
     passwordHash: { type: DataTypes.TEXT, allowNull: false, field: 'password_hash' },
@@ -52,3 +53,4 @@ User.init(
     underscored: true,
   }
 );
+addUuidHook(User);

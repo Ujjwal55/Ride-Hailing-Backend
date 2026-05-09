@@ -1,7 +1,7 @@
 'use strict';
 
 const bcrypt = require('bcrypt');
-const { v4: uuidv4 } = require('uuid');
+const { uuidv7 } = require('uuidv7');
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
 const REGION_ID = 'ap-south-1';
@@ -16,8 +16,8 @@ function randOffset() {
 
 module.exports = {
   async up(queryInterface, Sequelize) {
-    const riderId = uuidv4();
-    const adminId = uuidv4();
+    const riderId = uuidv7();
+    const adminId = uuidv7();
 
     // Rider
     await queryInterface.bulkInsert('users', [{
@@ -54,7 +54,7 @@ module.exports = {
     const tiers = ['economy', 'economy', 'economy'];
 
     for (let i = 1; i <= 20; i++) {
-      const driverId = uuidv4();
+      const driverId = uuidv7();
       driverUsers.push({
         id: driverId,
         tenant_id: TENANT_ID,

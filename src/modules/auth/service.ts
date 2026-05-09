@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { Op } from 'sequelize';
 import { sequelize } from '../../config/db';
 import { env } from '../../config/env';
@@ -24,7 +24,7 @@ async function issueTokenPair(userId: string, tenantId: string, role: string) {
   const tokenHash = hashRefreshToken(rawRefresh);
   const expiresAt = new Date(Date.now() + msFromTTL(env.JWT_REFRESH_TTL));
 
-  await RefreshToken.create({ id: uuidv4(), userId, tokenHash, expiresAt });
+  await RefreshToken.create({ id: uuidv7(), userId, tokenHash, expiresAt });
   return { accessToken, refreshToken: rawRefresh };
 }
 
@@ -46,7 +46,7 @@ export async function register(data: {
   const user = await sequelize.transaction(async (t) => {
     const u = await User.create(
       {
-        id: uuidv4(),
+        id: uuidv7(), // uuid v7 is used for time-based unique id generation as auto increment ids are not safe and risk of collisions in distributed systems.
         tenantId,
         email: data.email,
         passwordHash: await hashPassword(data.password),
@@ -106,7 +106,7 @@ export async function refresh(rawToken: string) {
   if (!user) throw new AppError(401, 'User not found');
 
   // Rotate: revoke old, issue new
-  const newId = uuidv4();
+  const newId = uuidv7();
   await RefreshToken.update(
     { revokedAt: new Date(), replacedBy: newId },
     { where: { id: stored.id } }

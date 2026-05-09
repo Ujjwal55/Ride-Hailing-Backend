@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { sequelize } from '../../config/db';
 import redis from '../../config/redis';
 import { Ride } from '../../models/Ride';
@@ -66,7 +66,7 @@ export async function findAndOffer(
     if (!driver || driver.vehicleTier !== ride.tier) continue;
 
     const offer = await Offer.create({
-      id: uuidv4(),
+      id: uuidv7(),
       rideId,
       driverId,
       expiresAt: new Date(Date.now() + OFFER_TTL_SECONDS * 1000),

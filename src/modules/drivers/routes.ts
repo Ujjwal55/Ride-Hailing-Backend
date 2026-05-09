@@ -106,7 +106,13 @@ router.patch(
         await pipe.exec();
       } else {
         // Going offline: update status in hash; GEO entry decays naturally via TTL
-        await redis.hset(`driver:${id}`, { status: 'offline' });
+        const pipe = redis.pipeline();
+
+        pipe.hset(`driver:${id}`, { status: 'offline' });
+        pipe.zrem(`geo:${driver.tenantId}:${driver.regionId}`, id);
+
+        await pipe.exec();
+
       }
 
       res.json({ status });

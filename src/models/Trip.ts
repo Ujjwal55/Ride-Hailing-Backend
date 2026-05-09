@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type TripState = 'started' | 'ended';
 
@@ -31,7 +32,7 @@ export class Trip extends Model<TripAttributes, TripCreationAttributes> implemen
 
 Trip.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     rideId: { type: DataTypes.UUID, allowNull: false, unique: true, field: 'ride_id' },
     startedAt: { type: DataTypes.DATE, field: 'started_at' },
     endedAt: { type: DataTypes.DATE, field: 'ended_at' },
@@ -48,3 +49,4 @@ Trip.init(
     underscored: true,
   }
 );
+addUuidHook(Trip);

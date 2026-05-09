@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { env } from '../../config/env';
 
 export interface PSPChargeRequest {
@@ -24,5 +24,5 @@ export async function mockCharge(req: PSPChargeRequest): Promise<PSPChargeRespon
     return { ref: '', status: 'failed', error: 'PSP_DECLINED' };
   }
 
-  return { ref: `mock_${uuidv4()}`, status: 'succeeded' };
+  return { ref: `mock_${uuidv7()}`, status: 'succeeded' };
 }

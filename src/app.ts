@@ -34,7 +34,6 @@ export function createApp() {
   // API routes
   app.use('/v1/auth', authRoutes);
   app.use('/v1/drivers', driverRoutes);
-  // rides router also handles /v1/drivers/:id/accept and /v1/drivers/:id/decline
   app.use('/v1/rides', ridesRoutes);
   app.use('/v1/trips', tripsRoutes);
 

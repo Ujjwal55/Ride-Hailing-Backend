@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { createApp } from '../app';
 import { RefreshToken } from '../models/RefreshToken';
 import { setupContainers, teardownContainers } from './helpers/setup';
@@ -19,7 +19,7 @@ describe('Refresh token rotation and reuse detection', () => {
 
   it('login issues tokens', async () => {
     const res = await request(app).post('/v1/auth/register').send({
-      email: `refresh-${uuidv4()}@test.com`, password: 'testpass123', role: 'rider',
+      email: `refresh-${uuidv7()}@test.com`, password: 'testpass123', role: 'rider',
     });
     expect(res.status).toBe(201);
     userId = res.body.user.id;

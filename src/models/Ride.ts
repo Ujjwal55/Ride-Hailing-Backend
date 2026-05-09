@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type RideState = 'requested' | 'assigning' | 'assigned' | 'started' | 'ended' | 'cancelled' | 'failed';
 export type PaymentMethod = 'card' | 'wallet' | 'cash';
@@ -56,7 +57,7 @@ export class Ride extends Model<RideAttributes, RideCreationAttributes> implemen
 
 Ride.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     tenantId: { type: DataTypes.UUID, allowNull: false, field: 'tenant_id' },
     regionId: { type: DataTypes.TEXT, allowNull: false, field: 'region_id' },
     riderId: { type: DataTypes.UUID, allowNull: false, field: 'rider_id' },
@@ -85,3 +86,4 @@ Ride.init(
     underscored: true,
   }
 );
+addUuidHook(Ride);

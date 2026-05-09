@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type PaymentStatus = 'pending' | 'succeeded' | 'failed';
 
@@ -35,7 +36,7 @@ export class Payment extends Model<PaymentAttributes, PaymentCreationAttributes>
 
 Payment.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     tripId: { type: DataTypes.UUID, allowNull: false, unique: true, field: 'trip_id' },
     amount: { type: DataTypes.DECIMAL(10, 2), allowNull: false },
     currency: { type: DataTypes.TEXT, allowNull: false, defaultValue: 'INR' },
@@ -54,3 +55,4 @@ Payment.init(
     underscored: true,
   }
 );
+addUuidHook(Payment);

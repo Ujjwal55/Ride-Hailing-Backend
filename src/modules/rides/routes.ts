@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { validate } from '../../middleware/validate';
 import { requireAuth } from '../../middleware/auth';
 import { tenantScope } from '../../middleware/tenant';
@@ -42,7 +42,7 @@ router.post('/', requireAuth(['rider']), tenantScope, idempotency, validate(crea
     const idempotencyKey = req.headers['idempotency-key'] as string;
 
     const ride = await Ride.create({
-      id: uuidv4(),
+      id: uuidv7(),
       tenantId,
       regionId,
       riderId,
@@ -79,10 +79,26 @@ router.post('/:id/cancel', requireAuth(), tenantScope, async (req: Request, res:
     if (!ride) throw new AppError(404, 'Ride not found');
     if (!canTransition(ride.state, 'cancelled')) throw new AppError(409, `Cannot cancel ride in state: ${ride.state}`);
 
-    await Ride.update(
-      { state: 'cancelled', version: ride.version + 1 },
-      { where: { id: ride.id, version: ride.version } }
-    );
+    const [updated] = await Ride.update(
+        {
+          state: 'cancelled',
+          version: ride.version + 1,
+        },
+        {
+          where: {
+            id: ride.id,
+            version: ride.version,
+          },
+        }
+      );
+
+      // Another process already modified the ride
+      if (updated === 0) {
+        throw new AppError(
+          409,
+          'Ride state changed concurrently. Please retry.'
+        );
+      }
     emit(`ride:${ride.id}`, 'ride.cancelled', { rideId: ride.id });
     res.json({ state: 'cancelled' });
   } catch (err) { next(err); }
@@ -128,7 +144,7 @@ router.get('/me/rides', requireAuth(['rider']), tenantScope, async (req: Request
       limit: 20,
     });
     res.json(rides);
-  } catch (err) { next(err); }
+  } catch (err) { next(err); } //mention cursor pagination here
 });
 
 export default router;

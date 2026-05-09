@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { createApp } from '../app';
 import { Offer } from '../models/Offer';
 import { setupContainers, teardownContainers } from './helpers/setup';
@@ -21,7 +21,7 @@ describe('Race: two drivers accept same offer', () => {
 
     // Register rider
     const riderRes = await request(app).post('/v1/auth/register').send({
-      email: `rider-race-${uuidv4()}@test.com`,
+      email: `rider-race-${uuidv7()}@test.com`,
       password: 'testpass123',
       role: 'rider',
       name: 'Race Rider',
@@ -30,7 +30,7 @@ describe('Race: two drivers accept same offer', () => {
 
     // Register 2 drivers
     const d1Res = await request(app).post('/v1/auth/register').send({
-      email: `driver1-race-${uuidv4()}@test.com`,
+      email: `driver1-race-${uuidv7()}@test.com`,
       password: 'testpass123',
       role: 'driver',
       vehicleTier: 'economy',
@@ -39,7 +39,7 @@ describe('Race: two drivers accept same offer', () => {
     driver1Id = d1Res.body.user.id;
 
     const d2Res = await request(app).post('/v1/auth/register').send({
-      email: `driver2-race-${uuidv4()}@test.com`,
+      email: `driver2-race-${uuidv7()}@test.com`,
       password: 'testpass123',
       role: 'driver',
       vehicleTier: 'economy',
@@ -58,13 +58,13 @@ describe('Race: two drivers accept same offer', () => {
     const rideRes = await request(app)
       .post('/v1/rides')
       .set('Authorization', `Bearer ${riderToken}`)
-      .set('Idempotency-Key', uuidv4())
+      .set('Idempotency-Key', uuidv7())
       .send({ pickupLat: 12.9716, pickupLng: 77.5946, destLat: 12.9815, destLng: 77.6090, tier: 'economy', paymentMethod: 'card' });
     rideId = rideRes.body.id;
 
     // Manually create an offer for both drivers (simulating dual-offer scenario)
     const offer = await Offer.create({
-      id: uuidv4(),
+      id: uuidv7(),
       rideId,
       driverId: driver1Id,
       expiresAt: new Date(Date.now() + 30000),
@@ -87,7 +87,7 @@ describe('Race: two drivers accept same offer', () => {
       request(app)
         .post(`/v1/rides/drivers/${driver2Id}/accept`)
         .set('Authorization', `Bearer ${driver2Token}`)
-        .send({ rideId, offerId: uuidv4() }),
+        .send({ rideId, offerId: uuidv7() }),
     ]);
 
     const statuses = [res1.status, res2.status].sort();

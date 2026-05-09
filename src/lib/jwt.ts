@@ -1,5 +1,5 @@
 import jwt from 'jsonwebtoken';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { env } from '../config/env';
 
 export interface AccessTokenPayload {
@@ -10,7 +10,7 @@ export interface AccessTokenPayload {
 }
 
 export function signAccessToken(payload: Omit<AccessTokenPayload, 'jti'>): string {
-  return jwt.sign({ ...payload, jti: uuidv4() }, env.JWT_ACCESS_SECRET, {
+  return jwt.sign({ ...payload, jti: uuidv7() }, env.JWT_ACCESS_SECRET, {
     expiresIn: env.JWT_ACCESS_TTL as jwt.SignOptions['expiresIn'],
   });
 }

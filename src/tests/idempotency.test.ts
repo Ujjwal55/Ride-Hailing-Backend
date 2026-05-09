@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import request from 'supertest';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { createApp } from '../app';
 import { Ride } from '../models/Ride';
 import { setupContainers, teardownContainers } from './helpers/setup';
@@ -14,7 +14,7 @@ describe('Idempotency', () => {
     app = createApp();
 
     const res = await request(app).post('/v1/auth/register').send({
-      email: `rider-idem-${uuidv4()}@test.com`,
+      email: `rider-idem-${uuidv7()}@test.com`,
       password: 'testpass123',
       role: 'rider',
     });
@@ -24,7 +24,7 @@ describe('Idempotency', () => {
   afterAll(teardownContainers);
 
   it('same Idempotency-Key returns same ride ID and creates only one row', async () => {
-    const idemKey = uuidv4();
+    const idemKey = uuidv7();
     const body = { pickupLat: 12.97, pickupLng: 77.59, destLat: 12.98, destLng: 77.60, tier: 'economy', paymentMethod: 'card' };
 
     const res1 = await request(app).post('/v1/rides').set('Authorization', `Bearer ${riderToken}`).set('Idempotency-Key', idemKey).send(body);
@@ -39,7 +39,7 @@ describe('Idempotency', () => {
   });
 
   it('same Idempotency-Key with different body returns 409', async () => {
-    const idemKey = uuidv4();
+    const idemKey = uuidv7();
     const body1 = { pickupLat: 12.97, pickupLng: 77.59, destLat: 12.98, destLng: 77.60, tier: 'economy', paymentMethod: 'card' };
     const body2 = { pickupLat: 12.90, pickupLng: 77.50, destLat: 12.98, destLng: 77.60, tier: 'economy', paymentMethod: 'cash' };
 

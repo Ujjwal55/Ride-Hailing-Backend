@@ -1,5 +1,5 @@
 import { Router, Request, Response, NextFunction } from 'express';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { sequelize } from '../../config/db';
 import { validate } from '../../middleware/validate';
 import { requireAuth } from '../../middleware/auth';
@@ -35,7 +35,7 @@ router.post('/:rideId/start', requireAuth(['driver']), tenantScope, async (req: 
       if (updated === 0) throw new AppError(409, 'Concurrent modification detected');
 
       return Trip.create(
-        { id: uuidv4(), rideId, startedAt: new Date(), state: 'started' },
+        { id: uuidv7(), rideId, startedAt: new Date(), state: 'started' },
         { transaction: t }
       );
     });

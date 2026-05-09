@@ -1,5 +1,5 @@
 import { Op } from 'sequelize';
-import { v4 as uuidv4 } from 'uuid';
+import { uuidv7 } from 'uuidv7';
 import { sequelize } from '../../config/db';
 import { Outbox } from '../../models/Outbox';
 import { Payment } from '../../models/Payment';
@@ -47,7 +47,7 @@ async function handlePaymentCharge(row: Outbox): Promise<void> {
   let payment = await Payment.findOne({ where: { tripId } });
   if (!payment) {
     payment = await Payment.create({
-      id: uuidv4(),
+      id: uuidv7(),
       tripId,
       amount,
       currency: currency ?? 'INR',

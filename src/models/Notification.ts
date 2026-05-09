@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type RecipientType = 'user' | 'admin' | 'system';
 export type NotificationChannel = 'in_app' | 'push' | 'email' | 'sms';
@@ -34,7 +35,7 @@ export class Notification extends Model<NotificationAttributes, NotificationCrea
 
 Notification.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     tenantId: { type: DataTypes.UUID, allowNull: false, field: 'tenant_id' },
     recipientType: { type: DataTypes.TEXT, allowNull: false, field: 'recipient_type' },
     recipientId: { type: DataTypes.UUID, allowNull: false, field: 'recipient_id' },
@@ -52,3 +53,4 @@ Notification.init(
     underscored: true,
   }
 );
+addUuidHook(Notification);

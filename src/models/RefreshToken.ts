@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export interface RefreshTokenAttributes {
   id: string;
@@ -25,7 +26,7 @@ export class RefreshToken extends Model<RefreshTokenAttributes, RefreshTokenCrea
 
 RefreshToken.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     userId: { type: DataTypes.UUID, allowNull: false, field: 'user_id' },
     tokenHash: { type: DataTypes.TEXT, allowNull: false, field: 'token_hash' },
     expiresAt: { type: DataTypes.DATE, allowNull: false, field: 'expires_at' },
@@ -40,3 +41,4 @@ RefreshToken.init(
     underscored: true,
   }
 );
+addUuidHook(RefreshToken);

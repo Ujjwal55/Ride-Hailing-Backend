@@ -1,5 +1,6 @@
 import { DataTypes, Model, Optional } from 'sequelize';
 import { sequelize } from '../config/db';
+import { addUuidHook } from '../lib/uuid';
 
 export type OfferStatus = 'pending' | 'accepted' | 'declined' | 'expired';
 
@@ -25,7 +26,7 @@ export class Offer extends Model<OfferAttributes, OfferCreationAttributes> imple
 
 Offer.init(
   {
-    id: { type: DataTypes.UUID, primaryKey: true, defaultValue: DataTypes.UUIDV4 },
+    id: { type: DataTypes.UUID, primaryKey: true },
     rideId: { type: DataTypes.UUID, allowNull: false, field: 'ride_id' },
     driverId: { type: DataTypes.UUID, allowNull: false, field: 'driver_id' },
     expiresAt: { type: DataTypes.DATE, allowNull: false, field: 'expires_at' },
@@ -39,3 +40,4 @@ Offer.init(
     underscored: true,
   }
 );
+addUuidHook(Offer);

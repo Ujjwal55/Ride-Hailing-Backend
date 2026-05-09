@@ -24,7 +24,7 @@ export async function getSurgeMultiplier(
 
   const [demandCount, supplyCount] = await Promise.all([
     redis.get(demandKey).then((v) => parseInt(v ?? '0', 10)),
-    redis.get(supplyKey).then((v) => parseInt(v ?? '1', 10)),
+    redis.get(supplyKey).then((v) => parseInt(v ?? '1', 10)), // otherwise this was giving NaN
   ]);
 
   const multiplier = Math.min(3.0, Math.max(1.0, demandCount / Math.max(supplyCount, 1)));
